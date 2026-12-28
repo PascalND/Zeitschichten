@@ -1,5 +1,4 @@
 import { noise } from './map.ts'
-import type { Kind } from './sim.ts'
 
 export type Pen = CanvasRenderingContext2D
 export function poly(c:Pen, color:string, ...p:number[]) {
@@ -86,90 +85,14 @@ export function log(c:Pen,x:number,y:number,z=1) {
   })
 }
 
-function tent(c:Pen, village:boolean) {
-  oval(c,'#40291655',6,1,49,16)
-  if (village) {
-    poly(c,'#b36533',-36,-26,10,-10,10,9,-36,0)
-    poly(c,'#e1b870',10,-10,35,-24,35,0,10,9)
-    poly(c,'#533626',16,-9,25,-14,25,4,16,7)
-    poly(c,'#83512f',-44,-23,-17,-52,21,-40,42,-20,11,-7)
-    poly(c,'#ffcb66',-44,-23,-17,-52,21,-40,11,-7)
-    for(let i=0;i<11;i++) line(c,'#d79843',2,-17+i*3.6,-51+i*1.1,-43+i*5,-24+i*1.45)
-    return
-  }
-  poly(c,'#86442a',-39,0,-18,-49,7,-54,36,-4,33,4,13,10,-12,9)
-  poly(c,'#b26538',-18,-49,7,-54,36,-4,10,9,-6,-12)
-  poly(c,'#efaf62',-39,0,-18,-49,7,-54,-7,9,-22,6)
-  poly(c,'#ffd88a',-39,0,-18,-49,-10,-51,-25,0)
-  poly(c,'#ce8347',7,-54,26,-32,37,-1,22,-9)
-  poly(c,'#49281e',-6,9,5,-38,18,9)
-  poly(c,'#211d1a',0,8,5,-29,13,8)
-  for(const [x,y,a,b] of [[-42,2,-14,-56],[-24,9,-9,-18],[-10,12,10,-63],[21,12,3,-64],[39,1,14,-48]]) {
-    line(c,'#583722',3,x,y,a,b)
-    line(c,'#ffd088',.9,x-1,y,a-1,b)
-  }
-  line(c,'#784928',1.3,-32,-14,-19,-9,-4,-10)
-  line(c,'#ebc184',1.5,-1,-40,10,-42)
-}
-
-export function structure(c:Pen,k:Kind,village=false) {
+export function hearth(c:Pen) {
   c.lineCap='round'
-  oval(c,'#62402647',4,4,39,14)
-  if(k==='hut') return tent(c,village)
-  if(k==='camp') {
-    oval(c,'#966238',0,0,24,13)
-    oval(c,'#473531',0,-2,20,10)
-    for(let a=0;a<6.2;a+=.53) stone(c,Math.cos(a)*22,Math.sin(a)*11,4.8)
-    log(c,0,1,.76)
-    here(c,0,1,.8,()=>{c.rotate(.65); log(c,0,0)})
-    for(const [x,y,z] of [[-31,-12,.57],[29,14,.62],[-30,17,.42]]) log(c,x,y,z)
-  } else if(k==='lumber') {
-    for(let i=0;i<6;i++) log(c,i%3*9-10,7-Math.floor(i/3)*9+i%3*2)
-    log(c,1,-9)
-    line(c,'#71401d',5,9,-8,24,-41)
-    poly(c,'#43372b',15,-39,36,-36,30,-21,14,-32)
-    poly(c,'#b4b1a6',25,-36,37,-36,30,-21,22,-28)
-  } else if (k==='food') {
-    for(const x of [-23,21]){
-      line(c,'#523826',4,x,1,x,-39)
-      line(c,'#965c2d',3,x-9,7,x+2,-37)
-    }
-    line(c,'#492c21',4,-30,-34,29,-34)
-    for(let i=-2;i<3;i++){
-      line(c,'#ffe7ae',1.2,i*8,-33,i*8,-18)
-      oval(c,'#ba4a2d',i*8,-22+i%2*4,3.8,7,.2)
-    }
-    for (const x of [-16,7,23]) {
-      poly(c,'#a56729',x-11,-8,x+11,-8,x+7,5,x-8,5)
-      oval(c,'#f3bf52',x,-8,11,5)
-      for(let j=0;j<9;j++) oval(c,j%2?'#b43025':'#da5831',x-7+noise(j,x)*14,-8-noise(j,8)*6,3,3)
-    }
-  } else if(k==='store') {
-    oval(c,'#563e24',0,-2,32,14)
-    oval(c,'#ba7c37',0,-5,30,13)
-    for (let i=-3;i<=3;i++) line(c,'#fac970',4,i*6-7,-11,i*6+6,3)
-    line(c,'#784126',3,-28,-1,26,-9)
-    log(c,7,-12,.7)
-  } else if(k==='craft') {
-    stone(c,0,0,19)
-    stone(c,20,4,10)
-    stone(c,-22,6,6)
-    line(c,'#5b3524',6,-14,-15,14,-46)
-    poly(c,'#49464a',4,-49,17,-51,32,-35,19,-31)
-    poly(c,'#c7c3af',4,-49,17,-51,22,-45,10,-43)
-    line(c,'#f8cb8f',3,6,-45,21,-34)
-  } else if(k==='path') {
-    line(c,'#784c31',6,0,5,0,-41)
-    poly(c,'#efb45e',-19,-34,14,-40,25,-34,14,-25,-19,-19)
-    poly(c,'#a06032',-19,-19,14,-25,25,-34,17,-21,-19,-14)
-  } else {
-    poly(c,'#824628',-45,0,0,-23,46,0,0,21)
-    for(let j=0;j<5;j++)for(let i=0;i<6;i++){
-      const x=-35+i*8+j*8, y=-i*3+j*4
-      line(c,'#ebbd42',2,x,y,x-2,y-14)
-      oval(c,'#ffe674',x-2,y-14,2,5,-.35)
-    }
-  }
+  oval(c,'#966238',0,0,24,13)
+  oval(c,'#473531',0,-2,20,10)
+  for(let a=0;a<6.2;a+=.53) stone(c,Math.cos(a)*22,Math.sin(a)*11,4.8)
+  log(c,0,1,.76)
+  here(c,0,1,.8,()=>{c.rotate(.65); log(c,0,0)})
+  for(const [x,y,z] of [[-31,-12,.57],[29,14,.62],[-30,17,.42]]) log(c,x,y,z)
 }
 
 export function flame(c:Pen,time:number) {

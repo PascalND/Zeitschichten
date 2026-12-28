@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zeitschichten · Das Tal am Fluss</title>
+  <link rel="icon" href="data:,">
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <canvas id="world" aria-label="Karte des Flusstals. Zum Verschieben ziehen, mit dem Mausrad zoomen."></canvas>
+  <header>
+    <div class="panel brand">
+      <svg viewBox="0 0 52 52" width="46" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="26" cy="16" r="8" fill="currentColor" stroke="none"/>
+        <path d="M26 1v4m-11 0 3 4m-9 5 5 1M37 5l-3 4m9 5-5 1M3 32l14-15 9 10 8-7 15 13-21 7z" fill="#192d2a"/>
+        <path d="M4 38l23 8 21-8M12 30l5-6 7 8 10-5 5 4"/>
+      </svg>
+      <div><h1>Zeitschichten</h1><div class="kicker" id="age"></div></div>
+    </div>
+    <div class="panel stats" id="stats"></div>
+    <div class="panel clock">
+      <div id="date"></div>
+      <div class="row" id="speed">
+        <button data-rate="0" aria-label="Pause" title="Pause (Leertaste)"><svg viewBox="0 0 16 16" width="15"><path fill="currentColor" d="M3 2h4v12H3zm6 0h4v12H9z"/></svg></button>
+        <button data-rate="1" aria-label="Abspielen" title="Einfache Geschwindigkeit">1×</button>
+        <button data-rate="2" aria-label="Doppelte Geschwindigkeit">2×</button>
+        <button data-rate="4" aria-label="Vierfache Geschwindigkeit">4×</button>
+      </div>
+    </div>
+  </header>
+  <aside class="panel" id="quest">
+    <button id="fold" aria-expanded="true"><span class="kicker" id="chapter"></span><span id="caret">−</span></button>
+    <section id="tasks"></section>
+  </aside>
+  <div id="options" class="panel">
+    <button id="sound" title="Musik und Geräusche (M)" aria-label="Ton einstellen"><svg width="22" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16"/></svg></button>
+    <button id="help" title="Spielhilfe" aria-label="Spielhilfe">?</button>
+    <button id="save" title="Lokal speichern" aria-label="Spiel speichern"><svg width="20" viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3zm3 0v7h9V3M7 21v-7h10v7"/></svg></button>
+    <button id="undo" aria-label="Letzte Änderung zurücknehmen" title="Letzte Änderung samt Spielzeit zurücknehmen (Strg+Z)"><svg width="20" viewBox="0 0 24 24"><path d="M9 4L3 10l6 6M4 10h10q7 0 7 9"/></svg></button>
+    <button id="restart" title="Neu beginnen" aria-label="Neu beginnen"><svg width="20" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+  </div>
+  <div id="alert" role="status" hidden></div>
+  <div class="panel" id="info" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="tooltip" class="panel" hidden></div>
+  <div class="panel" id="rotate" hidden>
+    <button id="ccw" title="Nach links drehen (Q)">↶</button>
+    <input id="angle" aria-label="Drehwinkel" type="range" min="0" max="359" value="0">
+    <output id="degrees"></output>
+    <button id="cw" title="Nach rechts drehen (R)">↷</button>
+  </div>
+  <div id="dock">
+    <div id="tip" class="panel" hidden></div>
+    <div class="panel bar">
+      <nav id="groups" aria-label="Baubereiche">
+        <button data-group="0">Lager</button>
+        <button data-group="1">Versorgung</button>
+        <button data-group="2">Wege</button>
+        <button data-group="3">Natur</button>
+        <button id="remove" title="Gebäude oder Weg entfernen (X)">Rückbau</button>
+      </nav>
+      <nav id="build" aria-label="Bauauswahl"></nav>
+    </div>
+  </div>
+  <div id="camera" class="panel">
+    <button id="plus" title="Vergrößern" aria-label="Vergrößern">+</button>
+    <button id="home" title="Karte zentrieren (Pos1)" aria-label="Zentrieren"><svg width="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
+    <button id="minus" title="Verkleinern" aria-label="Verkleinern">−</button>
+  </div>
+  <dialog id="modal"><div id="modal-body"></div><footer><button id="cancel">Zurück</button><button class="primary" id="accept">Weiter</button></footer></dialog>
+  <!-- MODULES -->
+</body>
+</html>

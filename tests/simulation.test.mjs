@@ -1,106 +1,168 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {center, neighbours, terrain, riverside, tiles, distance} from '../src/map.ts'
-import {start, tick, free, build, advance, reason, ready, year, season, balance, loadSave, dismantle, owned, capacity} from '../src/sim.ts'
+import {river,route,bank,contains,overlaps,forest,water,local,rocks} from '../src/map.ts'
+import {start,build,make,moveBuilding,dismantle,loadSave,footprint,year,balance,advance,ready,
+  free,tick,season,capacity,addRoad,roadPlan,upgrade,toggle,yieldAt,beds} from '../src/sim.ts'
 
-function place(s,kind,filter=()=>true) {
-  const tile=tiles.find(i=>filter(i) && !reason(s,kind,i))
-  assert.ok(tile!==undefined, 'Kein Platz für '+kind)
-  assert.equal(build(s,kind,tile),'')
-  return tile
+const p=(x,y)=>({x,y})
+const run=(s,n)=>{for(let i=0;i<n;i++)tick(s)}
+function place(s,k,x,y,a=0){
+  assert.equal(build(s,k,p(x,y),a),'')
+  return s.buildings.at(-1)
 }
-function wait(s,days) { for(let i=0;i<days;i++) tick(s) }
-
-test('Nachbarn sind symmetrisch und der Start hat alle nötigen Ressourcen',()=>{
-  assert.equal(neighbours[center].length,6)
-  for(const id of tiles) for(const n of neighbours[id]) assert.ok(neighbours[n].includes(id))
-  for(const land of ['wood','meadow','rock','water'])
-    assert.ok(tiles.some(i=>terrain[i]===land && distance(i,center)<=2))
+test('Continuous coordinates, unrestricted reach and precise rotation',()=>{
+  const s=start(),b=place(s,'hut',-1103.347,772.019,-33.5)
+  assert.equal(b.angle,326.5)
+  assert.equal(b.x,-1103.347)
+  assert.equal(b.y,772.019)
+  assert.ok(contains(footprint(b),local(b,38,26)))
+  assert.equal(contains(footprint(b),local(b,40,26)),false)
 })
-test('Verbotene Aktionen kosten nichts',()=>{
+test('Separating axes distinguish rotated rectangles without using a bounding circle',()=>{
+  const a=footprint(make('hut',p(0,0),0))
+  const b=footprint(make('hut',p(0,61),0))
+  assert.equal(overlaps(a,b),false)
+  b.angle=90
+  assert.ok(overlaps(a,b))
+  assert.ok(overlaps(b,a))
+})
+test('Invalid actions never spend resources',()=>{
   const s=start()
-  assert.ok(build(s,'hut',center))
-  assert.ok(build(s,'lumber',center+1))
-  assert.ok(build(s,'store',center+2))
-  assert.ok(build(s,'field',center+1))
-  assert.ok(build(s,'food',-1))
-  assert.ok(build(s,'hut',0))
-  assert.ok(dismantle(s,center))
-  assert.ok(dismantle(s,s.buildings[1].tile))
+  assert.ok(build(s,'store',p(0,5)))
+  assert.ok(build(s,'hut',p(-1459,89)))
+  assert.ok(build(s,'fish',p(-660,0)))
+  assert.ok(build(s,'field',p(-350,-100)))
+  assert.ok(build(s,'hut',p(179,0),0))
+  assert.ok(build(s,'craft',p(NaN,1)))
+  assert.ok(dismantle(s,1))
+  assert.ok(dismantle(s,2))
   assert.equal(advance(s),false)
   assert.deepEqual(s,start())
 })
-test('Ohne Holz oder freie Hände gibt es keinen Baukredit',()=>{
+test('Moving a building preserves ID, workforce, orientation and upgrades',()=>{
+  const s=start(),b=place(s,'craft',-222,183,12)
+  s.skill=10
+  assert.equal(upgrade(s,b),'')
+  const before=structuredClone(s)
+  assert.ok(moveBuilding(s,b.id,p(0,0),45))
+  assert.deepEqual(s,before)
+  assert.equal(moveBuilding(s,b.id,p(90,-238),321),'')
+  assert.equal(s.wood,before.wood)
+  assert.equal(b.angle,321)
+  assert.equal(b.level,2)
+  assert.equal(yieldAt(s,b).skill,3)
+})
+test('Forests, stone and banks alter production without restricting camp location',()=>{
   const s=start()
-  for(let i=0;i<3;i++) place(s,'food')
+  assert.ok(forest(p(-302,-72))&&rocks(p(100,-238)))
+  assert.ok(bank(p(149,-3))>0)
+  assert.equal(yieldAt(s,make('lumber',p(-302,-72))).wood,4)
+  assert.equal(yieldAt(s,make('lumber',p(0,0))).wood,2)
+  assert.equal(yieldAt(s,make('craft',p(100,-238))).skill,2)
+  assert.equal(yieldAt(s,make('food',p(149,-3))).food,4)
+})
+test('Roads can bend, add a bonus once, cross water and be removed',()=>{
+  const s=start(),b=place(s,'food',120,0)
+  const line=route(p(-150,50),p(450,50),p(155,35))
+  assert.ok(line.some(a=>a.y<50))
+  assert.ok(roadPlan(s,line).bridge)
+  assert.equal(roadPlan(s,line).cost,8)
+  const before=balance(s).food
+  assert.equal(addRoad(s,line),'')
+  assert.ok(s.roads[0].points.some(water))
+  assert.equal(balance(s).food,before+1)
+  assert.deepEqual(loadSave(JSON.stringify(s)),s)
+  assert.equal(addRoad(s,[p(30,-36),p(139,-36)]),'')
+  assert.equal(balance(s).food,before+1)
+  for(const r of [...s.roads]) assert.equal(dismantle(s,r.id),'')
+  assert.equal(balance(s).food,before)
+  assert.equal(b.kind,'food')
+})
+test('Roads cannot end in water, exceed available wood or start outside the scene',()=>{
+  const s=start()
+  assert.ok(addRoad(s,[p(0,0),p(river(85),85)]))
+  assert.ok(addRoad(s,[p(0,0),p(1,1)]))
+  assert.ok(addRoad(s,[p(0,0),p(1700,1700)]))
+  assert.deepEqual(s,start())
+  s.wood=1
+  assert.ok(addRoad(s,[p(-300,140),p(200,140)]))
+  assert.equal(s.wood,1)
+})
+test('Pausing frees workers and stops production until reactivation',()=>{
+  const s=start(),a=place(s,'food',-180,0)
+  place(s,'food',-350,0);place(s,'food',-500,0)
   assert.equal(free(s),0)
-  assert.ok(build(s,'lumber',center-2))
-  assert.ok(build(s,'hut',center+1))
+  assert.ok(build(s,'craft',p(-710,0)))
+  assert.equal(toggle(s,a),'')
+  assert.equal(free(s),2)
+  assert.equal(yieldAt(s,a).food,0)
+  const tool=place(s,'craft',-710,0)
+  assert.ok(toggle(s,a))
+  assert.equal(dismantle(s,tool.id),'')
+  assert.equal(toggle(s,a),'')
+  assert.equal(free(s),0)
 })
-test('Ufer und Werkzeuge erhöhen den Ertrag, Winter braucht Brennholz',()=>{
-  const a=start(), b=start()
-  place(a,'food',i=>riverside[i])
-  place(b,'food',i=>!riverside[i])
-  assert.equal(balance(a).food-balance(b).food,1)
-  b.skill=10
-  assert.equal(balance(a).food,balance(b).food)
-  wait(a,18)
-  assert.equal(season(a),3)
-  assert.equal(balance(a).wood,-1)
-  assert.ok(a.food<=capacity(a))
+test('Housing, food storage and improvements check real capacity',()=>{
+  const s=start(),hut=s.buildings[1]
+  assert.ok(upgrade(s,hut))
+  s.skill=10
+  assert.equal(upgrade(s,hut),'')
+  assert.equal(beds(s),8)
+  const store=place(s,'store',-100,90)
+  assert.equal(capacity(s),72)
+  s.food=48
+  assert.ok(dismantle(s,store.id))
+  assert.equal(upgrade(s,store),'')
+  assert.equal(capacity(s),108)
 })
-test('Pfade öffnen neue Flächen und bleiben bei abhängigen Gebäuden erhalten',()=>{
+test('Seasons, winter consumption, reserves and population growth',()=>{
   const s=start()
-  const t=place(s,'path',i=>neighbours[i].some(j=>!owned(s,j)&&terrain[j]==='meadow'))
-  const extra=place(s,'hut',i=>distance(i,center)>2)
-  assert.ok(owned(s,extra))
-  assert.ok(dismantle(s,t))
-  assert.equal(dismantle(s,extra),'')
-  assert.equal(dismantle(s,t),'')
-  assert.equal(owned(s,extra),false)
+  place(s,'fish',145,-10,25);place(s,'hut',-186,-5)
+  place(s,'healer',-240,123)
+  run(s,3)
+  assert.equal(s.people,7)
+  run(s,15)
+  assert.equal(season(s),3)
+  assert.equal(balance(s).fuel,2)
+  assert.ok(s.food<=capacity(s))
 })
-test('Komplette Partie mit Startbudget, zwei Epochen und Dorfziel',()=>{
+test('Complete two-chapter run at starting budget without cheats',()=>{
   const s=start()
-  place(s,'food',i=>!riverside[i] && terrain[i]==='wood')
-  place(s,'lumber')
-  place(s,'hut',i=>!riverside[i])
-  wait(s,2)
-  place(s,'craft',i=>terrain[i]==='rock')
-  wait(s,1)
-  place(s,'store',i=>!riverside[i])
-  wait(s,year-4)
+  place(s,'food',-242,25,11)
+  place(s,'lumber',-337,-70,62)
+  place(s,'hut',-127,70,37)
+  place(s,'craft',80,-219,36)
+  place(s,'store',-69,165,104)
+  run(s,year-1)
   assert.equal(ready(s),false)
   tick(s)
-  assert.equal(advance(s),true)
+  assert.ok(advance(s))
   assert.equal(advance(s),false)
-  place(s,'field')
-  place(s,'hut')
-  wait(s,year)
-  assert.equal(s.settled,true)
+  place(s,'field',109,141,42)
+  place(s,'hut',-186,157,48)
+  run(s,year)
   assert.ok(s.people>=12)
-  assert.equal(loadSave(JSON.stringify(s)).settled,true)
+  assert.ok(s.settled)
+  assert.deepEqual(loadSave(JSON.stringify(s)),s)
 })
-test('Eine Pause im Aufbau verursacht keine Sackgasse',()=>{
+test('An idle camp can recover after a long shortage',()=>{
   const s=start()
-  wait(s,year*12)
-  place(s,'food')
-  place(s,'lumber')
-  wait(s,year)
-  assert.ok(s.food>0 && s.wood>0)
+  run(s,year*12);place(s,'food',-225,5);place(s,'lumber',-330,50)
+  run(s,year)
+  assert.ok(s.food>0&&s.wood>0)
 })
-test('Speichern und Fortsetzen bleiben deterministisch',()=>{
+test('A save round trip preserves deterministic gameplay',()=>{
   const a=start()
-  place(a,'lumber')
-  place(a,'food')
-  wait(a,9)
+  place(a,'lumber',-225,-8,18);place(a,'food',-300,125,34)
+  run(a,9)
   const b=loadSave(JSON.stringify(a))
-  wait(a,350)
-  wait(b,350)
+  run(a,350);run(b,350)
   assert.deepEqual(a,b)
 })
-test('Defekte und unbekannte Spielstände werden abgelehnt',()=>{
-  for(const update of [{version:9},{food:-4},{people:50},{wood:null},{buildings:[]},
-    {buildings:[{tile:center,kind:'camp'},{tile:center,kind:'hut'}]}])
+test('Corrupt, duplicated and incompatible saves are rejected',()=>{
+  for(const update of [{version:1},{food:-4},{people:50},{wood:null},{buildings:[]},
+    {buildings:[...start().buildings,make('hut',p(149,0),22,1)]},
+    {roads:[{id:2,points:[],cost:2}]},{buildings:[make('camp',p(0,0),0,1),make('hut',p(1,1),0,2)]}])
     assert.throws(()=>loadSave(JSON.stringify({...start(),...update})))
   assert.throws(()=>loadSave('{'))
 })
