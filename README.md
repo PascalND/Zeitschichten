@@ -27,7 +27,11 @@ npm.cmd start
 
 Den Offline-Build findest du anschließend in `dist/Zeitschichten.html`. Öffne die Datei per Doppelklick. Spielstände werden lokal im Browser gespeichert. Eine andere Dateikopie oder der lokale Server kann einen eigenen Speicherbereich haben. Version 0.2 verwendet einen eigenen Speicherplatz und lässt die älteren Feld-Spielstände unangetastet.
 
-## In den ersten Minuten
+## Sofort frei bauen
+
+Drücke **F** oder wähle **Freies Bauen** unter den Kapitelzielen. Alle Werkzeuge sind freigeschaltet. Die Kosten für Material und Arbeit entfallen. Die Feuerstelle lässt sich versetzen. Wähle **Beispieldorf laden**, um eine fertige Siedlung mit Obstgarten, Fischfang, Ofen und Brücke umzugestalten. Die Kampagne bleibt separat gespeichert. Drücke erneut **F** für die Rückkehr.
+
+## In den ersten Minuten der Kampagne
 
 1. Setze einen Sammelplatz am Waldrand oder in Ufernähe. Beim ersten Bau läuft die Uhr an. Musik und Geräusche starten mit deiner ersten Eingabe.
 2. Platziere einen Holzplatz im Wald. Ein zweiter Unterstand schafft Wohnraum. Bei vier gut versorgten Tagen kann jemand zuziehen.
@@ -41,7 +45,7 @@ Den Offline-Build findest du anschließend in `dist/Zeitschichten.html`. Öffne 
 | Q / R oder Winkelregler | Drehen, mit Umschalt in Einzelschritten |
 | Umschalt + Klick | Weiterbauen oder Weg fortsetzen |
 | Wege | Gerade mit zwei Punkten, Kurve mit Start, Biegung und Ende |
-| Über den Fluss zeichnen | Brücke für vier zusätzliches Holz, beide Enden auf Land |
+| Über den Fluss zeichnen | Brücke für vier zusätzliche Einheiten Holz in der Kampagne, beide Enden auf Land |
 | Ziehen / Rad / Pos1 | Karte verschieben, am Mauszeiger zoomen, zentrieren |
 | 1–5 / X / Esc | Werkzeug im geöffneten Bereich, Rückbau, Abbruch |
 | Leertaste / M / ? | Pause, Tonregler, Spielhilfe |

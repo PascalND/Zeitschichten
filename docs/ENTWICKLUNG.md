@@ -17,7 +17,7 @@ Die Simulation rechnet mit kontinuierlichen Koordinaten. Die Kamera verkürzt nu
 
 Der Zufall der Musik verändert den Spielstand nicht. Die Musik arrangiert im Browser kurze Stimmen nach Kapitel, Nutzgebäuden und Jahreszeit. Das erste Eingabeereignis öffnet den Audiokontext. Nach einem Tabwechsel pausieren die Simulation und der Ton. Beim Zurückkehren bleibt die Spieluhr bis zur Eingabe stehen.
 
-Der Spielstand verwendet `zeitschichten.valley.v2`, der Mixer separat `zeitschichten.audio.1`. Der Undo-Verlauf gilt für die Sitzung und merkt bis zu 20 frühere Zustände. Versionswechsel mit inkompatiblen Daten brauchen eine Migration oder einen eigenen Schlüssel.
+Die Kampagne verwendet `zeitschichten.valley.v2`, der Kreativmodus `zeitschichten.valley.v2.creative`, der Mixer separat `zeitschichten.audio.1`. Die Rücknahme merkt bis zu 20 frühere Zustände und endet beim Moduswechsel. Versionswechsel mit inkompatiblen Daten brauchen eine Migration oder einen eigenen Schlüssel.
 
 ## Startauftrag für Antigravity
 

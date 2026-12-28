@@ -50,6 +50,9 @@ button.active,.primary{background:var(--gold);color:#253530}
 #quest .done i{background:#acd996;color:#193e30}
 #quest .item small{font-size:12px;color:var(--gold);margin-left:auto}
 #quest .primary,#info button{width:100%;padding:8px;font-weight:600;margin-top:12px}
+#mode,#example{width:100%;margin-top:11px;padding:8px;background:#fff2b416;color:var(--gold);font-size:13px;font-weight:600}
+#mode:hover,#example:hover{background:#fff2b42b}
+.folded #mode{display:none}
 .progress{background:#0b1c188c;border-radius:5px;height:4px;overflow:hidden;margin-bottom:11px}
 .progress div{background:var(--gold);height:100%}
 #quest p,#info p{border-top:1px solid var(--edge);padding-top:10px}

@@ -8,6 +8,7 @@ import { icon } from './models.ts'
 import { viewport } from './world.ts'
 import type { Preview } from './world.ts'
 import { Soundscape } from './audio.ts'
+import { example } from './example.ts'
 import type { Bus, Cue } from './audio.ts'
 
 const el = (id:string) => document.getElementById(id)!
@@ -15,6 +16,8 @@ const board=el('world') as HTMLCanvasElement
 const map=viewport(board)
 const modal=el('modal') as HTMLDialogElement
 const key='zeitschichten.valley.v2'
+const slot=(creative:boolean)=>creative?key+'.creative':key
+const sessions=new Map<boolean,{data:typeof game,canSave:boolean}>()
 const sound=new Soundscape()
 let game=start(), speed=0,lastSpeed=1,time=0,elapsed=0,inspected=-1
 let toastId=0,canSave=true,previousFrame=performance.now()
@@ -51,7 +54,8 @@ function toast(text:string) {
 function save(manual=false) {
   if(!canSave && !manual) return
   try {
-    localStorage.setItem(key,JSON.stringify(game))
+    localStorage.setItem(slot(!!game.creative),JSON.stringify(game))
+    localStorage.setItem(key+'.mode',game.creative?'creative':'story')
     canSave=true
     if(manual) toast('Spielstand in diesem Browser gespeichert.')
   } catch {
@@ -59,12 +63,33 @@ function save(manual=false) {
     toast('Speichern ist hier gesperrt. Du kannst diese Partie weiterspielen.')
   }
 }
-try {
-  const data=localStorage.getItem(key)
-  if(data) game=loadSave(data)
-} catch {
-  canSave=false
-  toast('Spielstand nicht lesbar. Erst manuelles Speichern ersetzt ihn.')
+function restore(creative:boolean) {
+  const session=sessions.get(creative)
+  if(session){game=session.data;canSave=session.canSave;return}
+  game=start(creative);canSave=true
+  try {
+    const data=localStorage.getItem(slot(creative))
+    if(data) {
+      const saved=loadSave(data)
+      if(!!saved.creative!==creative) throw new Error('Modus')
+      game=saved
+    }
+  } catch {
+    canSave=false
+    toast('Spielstand nicht lesbar. Erst manuelles Speichern ersetzt ihn.')
+  }
+}
+let initialCreative=false
+try {initialCreative=localStorage.getItem(key+'.mode')==='creative'} catch {}
+restore(initialCreative)
+function changeMode(){
+  const current=!!game.creative
+  save()
+  sessions.set(current,{data:game,canSave})
+  restore(!current)
+  history.length=0;elapsed=0;group=0;setSpeed(0)
+  map.invalidate();map.reset();choose(null);makeBar();refresh();save()
+  sound.cue('age')
 }
 function setSpeed(n:number) {
   if(n>0) lastSpeed=n
@@ -84,7 +109,7 @@ function dialog(title:string,html:string,ok:string,action?:()=>void) {
 }
 function help() {
   dialog('Bauen im Flusstal',
-    '<p><b>Freies Bauen</b> · Wähle ein Gebäude und klicke auf freie Erde. Q und R drehen es, der Regler erlaubt jeden Grad. Halte Umschalt gedrückt, um mehrfach zu bauen. Die erste Platzierung startet die Zeit.</p>'+
+    '<p><b>F</b> wechselt zwischen der Kampagne und freiem Bauen mit getrennten Spielständen. Wähle ein Gebäude und klicke auf freie Erde. Q und R drehen es, der Regler erlaubt jeden Grad. Halte Umschalt gedrückt, um mehrfach zu bauen.</p>'+
     '<p><b>Wege</b> · Klicke für eine Gerade auf Start und Ende. Bei Kurven setzt der zweite Klick die Biegung, der dritte das Ziel. Über Wasser entsteht eine Brücke. Nahe Wege verbessern die Produktion um eine Einheit.</p>'+
     '<p><b>Verwalten</b> · Klicke auf ein Bauwerk zum Versetzen, Pausieren oder Ausbauen. Ab 10 Erfahrung kosten Ausbauten 6 Holz. Ein Rückbau erstattet die halben Grundkosten abgerundet.</p>'+
     '<p><b>Zuzug</b> · Halte vier Tage lang mindestens 22 Rationen und einen Schlafplatz frei. Im Winter braucht das Feuer täglich zwei Holz. Ein Spieljahr dauert 24 Tage.</p>'+
@@ -162,11 +187,12 @@ function details(k:Tool|null) {
     const b=buildings[k]
     const hands=b.jobs?' · '+b.jobs+(b.jobs===1?' Arbeitskraft':' Arbeitskräfte'):''
     text='<strong>'+b.name+' · '+b.cost+' Holz'+hands+'</strong>'+b.help
+    if(game.creative) text='<strong>'+b.name+'</strong> Q oder R dreht das Gebäude. Umschalt hält das Werkzeug aktiv.'
     if(b.age>game.age) text='<strong>Ab Jungsteinzeit</strong> '+b.help
     if(moving) text='<strong>Versetzen</strong> Der alte Standort bleibt erhalten, bis du den neuen bestätigst.'
   } else if(k==='remove') text='Klicke zum Rückbau auf ein Gebäude oder einen Weg. Esc beendet den Rückbau.'
   else if(isRoad(k)){
-    text=roadPoints.length===0?'Klicke auf den Startpunkt. Je 155 Längeneinheiten kosten 1 Holz.':
+    text=roadPoints.length===0?'Klicke auf den Startpunkt.'+(game.creative?'':' Je 155 Längeneinheiten kosten 1 Holz.'):
       k==='curve' && roadPoints.length===1?'Setze einen Punkt für die Biegung.':'Klicke auf den Endpunkt. Über Wasser entsteht eine Brücke.'
   }
   el('tip').innerHTML=text
@@ -191,7 +217,7 @@ function choose(k:Tool|null,id=0) {
   }
   if(k) sound.cue('select')
   details(k)
-  if(isKind(k)&&!moving){
+  if(isKind(k)&&!moving&&!game.creative){
     const b=buildings[k]
     if(game.wood<b.cost) toast('Dir fehlen '+(b.cost-game.wood)+' Holz.')
     else if(free(game)<b.jobs) toast('Pausiere eine Arbeitsstätte, um freie Hände zu gewinnen.')
@@ -212,7 +238,7 @@ function makeBar(){
     const btn=document.createElement('button')
     const locked=b && b.age>game.age
     const title=b?b.name:k==='curve'?'Kurvenweg':'Gerader Weg'
-    const cost=locked?'Jungsteinzeit':b?b.cost+' Holz':k==='curve'?'3 Klicks':'2 Klicks'
+    const cost=locked?'Jungsteinzeit':b?game.creative?'Frei':b.cost+' Holz':k==='curve'?'3 Klicks':'2 Klicks'
     btn.dataset.kind=k
     btn.innerHTML='<span>'+(i+1)+'</span><canvas width="144" height="108"></canvas><b>'+title+'</b><small>'+cost+'</small>'
     btn.classList.toggle('locked',!!locked)
@@ -244,8 +270,8 @@ function inspect(id:number) {
   let html='<button class="close" id="dismiss" aria-label="Schließen">×</button><div class="kicker">'+tag+'</div><h2>'+name+'</h2><p>'+note+'</p>'
   if(b) {
     const jobs=buildings[b.kind].jobs
-    if(b.kind==='camp') html+='<p>'+free(game)+' von '+game.people+' Personen sind frei. Du hast '+beds(game)+' Schlafplätze und Platz für '+capacity(game)+' Rationen.</p>'
-    if(jobs) {
+    if(b.kind==='camp'&&!game.creative) html+='<p>'+free(game)+' von '+game.people+' Personen sind frei. Du hast '+beds(game)+' Schlafplätze und Platz für '+capacity(game)+' Rationen.</p>'
+    if(jobs&&!game.creative) {
       html+='<p>'+jobs+(jobs===1?' Arbeitskraft':' Arbeitskräfte')+' · '+(b.paused?'pausiert':production(b)||'Kein Ertrag heute')+'</p>'
       if(roadAccess(game,b)&&b.kind!=='healer') html+='<div class="buff">Wegbonus bei Produktion aktiv</div>'
     }
@@ -256,16 +282,17 @@ function inspect(id:number) {
     const btn=document.createElement('button')
     btn.textContent=label;btn.onclick=fn;el('info').append(btn)
   }
-  if(b && b.kind!=='camp'){
+  if(b && (b.kind!=='camp'||game.creative)){
     action('Versetzen und drehen',()=>choose(b.kind,b.id))
-    if(buildings[b.kind].jobs) action(b.paused?'Arbeit fortsetzen':'Arbeit pausieren',()=>change(()=>toggle(game,b),'select'))
-    if(!decoration(b.kind) && b.level<2)
-      action('Ausbauen · 6 Holz',()=>change(()=>upgrade(game,b),'upgrade'))
+    if(buildings[b.kind].jobs&&!game.creative) action(b.paused?'Arbeit fortsetzen':'Arbeit pausieren',()=>change(()=>toggle(game,b),'select'))
+    if(b.kind!=='camp'&&!decoration(b.kind) && b.level<2)
+      action(game.creative?'Ausbauen':'Ausbauen · 6 Holz',()=>change(()=>upgrade(game,b),'upgrade'))
   }
-  if(b?.kind!=='camp') action('Rückbau · +'+Math.floor((b?buildings[b.kind].cost:road!.cost)/2)+' Holz',()=>change(()=>dismantle(game,id),'remove'))
+  if(b?.kind!=='camp') action(game.creative?'Rückbau':'Rückbau · +'+Math.floor((b?buildings[b.kind].cost:road!.cost)/2)+' Holz',()=>change(()=>dismantle(game,id),'remove'))
 }
 function refresh(){
   const b=balance(game)
+  el('mode').textContent=game.creative?'Zur Kampagne · F':'Freies Bauen · F'
   el('age').textContent=chapters[game.age]+' · '+free(game)+' frei'
   el('stats').innerHTML=stat('people','Menschen',game.people,'/ '+beds(game),free(game)+' freie Arbeitskräfte')+
     stat('food','Nahrung',game.food,signed(b.food),'Platz für '+capacity(game)+' Rationen. Verbrauch täglich '+b.meals+'.')+
@@ -298,15 +325,30 @@ function refresh(){
   }
   html+='<p>'+(complete?(game.age?'Das Dorf wächst. Du kannst im freien Spiel weiterbauen.':'Dein Lager hat Bestand. Entdecke, wie sich das Tal über Jahrtausende verändert.'):tips[next])+'</p>'
   if(complete && !game.age) html+='<button class="primary" id="jump">Zeitsprung ins Dorf →</button>'
+  if(game.creative) {
+    el('age').textContent='Freies Bauen'
+    el('chapter').textContent='Kreativmodus'
+    el('stats').innerHTML=stat('people','Menschen',game.people,'','Bewohner der Häuser')+
+      stat('wood','Bauwerke',game.buildings.length,'','Gesetzte Objekte')+
+      stat('skill','Wege',game.roads.length,'','Angelegte Wegabschnitte')
+    html='<h2>Dein Flusstal</h2><p>Alle Bauwerke sind frei. Drehe mit Q und R. Halte Umschalt für mehrere Platzierungen. Wege über Wasser werden zu Brücken.</p><button id="example">Beispieldorf laden</button>'
+  }
   el('tasks').innerHTML=html
+  if(game.creative) el('example').onclick=()=>dialog('Dorf am Fluss',
+    '<p>Das Beispieldorf ersetzt deinen aktuellen freien Entwurf. Mit Strg+Z kannst du direkt zurück. Die Kampagne bleibt erhalten.</p>',
+    'Dorf laden',()=>{
+      choose(null);map.invalidate();map.reset();elapsed=0
+      change(()=>{game=example();return ''},'age')
+      setSpeed(1)
+    })
   if(el('jump')) el('jump').onclick=jump
   const warning=game.food===0?'Nahrung fehlt. Baue einen Sammelplatz.':game.wood===0 && season(game)===3?'Brennholz fehlt. Lege einen Holzplatz an.':''
-  el('alert').hidden=!warning
+  el('alert').hidden=!!game.creative||!warning
   el('alert').textContent=warning
 
   for (const btn of el('build').querySelectorAll('button')) {
     const v=buildings[btn.dataset.kind as Kind]
-    btn.classList.toggle('short',!!v&&(v.cost>game.wood||v.jobs>free(game)))
+    btn.classList.toggle('short',!game.creative&&!!v&&(v.cost>game.wood||v.jobs>free(game)))
   }
   ;(el('undo') as HTMLButtonElement).disabled=history.length===0
   if(inspected>=0) inspect(inspected)
@@ -352,7 +394,7 @@ function preview(p:Point|null):Preview {
     if(previous) {b.level=previous.level;b.paused=previous.paused}
     const error=reason(game,b,moving||undefined)
     view.ghost=b;view.bad=!!error
-    const income=production(b)
+    const income=game.creative?'':production(b)
     text=error||describe(p)+(income?' · '+income:'')+' · '+angle+'°'
   } else if(isRoad(tool)) {
     if(roadPoints.length){
@@ -360,7 +402,7 @@ function preview(p:Point|null):Preview {
       const plan=roadPlan(game,view.road)
       const bend=tool==='curve' && roadPoints.length===1
       view.bad=!bend && !!plan.error
-      text=bend?'Biegung festlegen':plan.error||((plan.bridge?'Mit Brücke':'Weg')+' · '+plan.cost+' Holz')
+      text=bend?'Biegung festlegen':plan.error||((plan.bridge?'Mit Brücke':'Weg')+(game.creative?'':' · '+plan.cost+' Holz'))
     } else text='Startpunkt wählen'
   } else {
     const id=hit(p)
@@ -391,11 +433,12 @@ el('save').onclick=()=>save(true)
 el('restart').onclick=()=>dialog('Neu beginnen?',
   '<p>Das aktuelle Lager und der lokale Spielstand werden durch eine neue Partie ersetzt.</p>',
   'Neues Lager',()=>{
-    history.length=0;game=start();time=0;map.invalidate();elapsed=0;setSpeed(0);choose(null);makeBar();map.reset();refresh();save(true)
+    history.length=0;game=start(!!game.creative);time=0;map.invalidate();elapsed=0;setSpeed(0);choose(null);makeBar();map.reset();refresh();save(true)
   })
 for(const btn of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) btn.onclick=()=>setSpeed(Number(btn.dataset.rate))
 
 el('undo').onclick=undo
+el('mode').onclick=changeMode
 el('remove').onclick=()=>select('remove')
 el('ccw').onclick=()=>turn(angle-15)
 el('cw').onclick=()=>turn(angle+15)
@@ -440,6 +483,7 @@ window.onkeydown=e=>{
   if(e.key==='Home') map.reset()
   if(e.key==='?') help()
   if(k==='m') mixer()
+  if(k==='f') changeMode()
   if(k==='x') select('remove')
   const item=groups[group][Number(e.key)-1]
   if(item) select(item)
@@ -467,7 +511,7 @@ function frame(now:number) {
     }
   }
   const pos=map.center()
-  sound.play(game,Math.max(0,bank(pos)),distance(pos,{x:0,y:0}))
+  sound.play(game,Math.max(0,bank(pos)),distance(pos,game.buildings.find(o=>o.kind==='camp')!))
   map.draw(game,preview(cursor),time)
 }
 turn(angle)

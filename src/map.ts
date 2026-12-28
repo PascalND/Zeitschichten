@@ -71,7 +71,13 @@ export function segmentDistance(p:Point,a:Point,b:Point) {
   return distance(p,interpolate(a,b,Math.max(0,Math.min(1,t))))
 }
 export function nearRoute(p:Point,points:Point[],radius:number) {
-  return points.some((b,i)=>i>0 && segmentDistance(p,points[i-1],b)<=radius)
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    if(p.x<Math.min(a.x,b.x)-radius || p.x>Math.max(a.x,b.x)+radius ||
+       p.y<Math.min(a.y,b.y)-radius || p.y>Math.max(a.y,b.y)+radius) continue
+    if(segmentDistance(p,a,b)<=radius) return true
+  }
+  return false
 }
 
 // Continuous habitat functions place clusters of trees and outcrops.

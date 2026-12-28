@@ -31,14 +31,17 @@ export type Structure=Point & {kind:Kind,angle:number,level:1|2,id:number,paused
 export type Road={id:number,points:Point[],cost:number}
 export type State={
   version:2,day:number,age:0|1,people:number,food:number,wood:number,skill:number,
-  safe:number,winters:number,settled:boolean,next:number,buildings:Structure[],roads:Road[]
+  safe:number,winters:number,settled:boolean,next:number,buildings:Structure[],roads:Road[],creative?:boolean
 }
 
 export const decoration=(k:Kind)=>['pine','flowers','stone','torch'].includes(k)
 export function make(kind:Kind,p:Point,angle=0,id=0):Structure {
-  return {x:p.x,y:p.y,kind,angle:((angle%360)+360)%360,level:1,id,paused:false}
+  // Normalize negative zero so a JSON round trip preserves exact coordinates.
+  return {x:p.x+0,y:p.y+0,kind,angle:((angle%360)+360)%360,level:1,id,paused:false}
 }
-export function start():State {
+export function start(creative=false):State {
+  if(creative) return {version:2,creative:true,day:0,age:1,people:2,food:0,wood:0,skill:10,safe:0,
+    winters:0,settled:false,next:2,buildings:[make('camp',{x:0,y:0},0,1)],roads:[]}
   return {version:2,day:0,age:0,people:6,food:22,wood:24,skill:0,safe:0,winters:0,settled:false,next:3,
     buildings:[make('camp',{x:0,y:0},0,1),make('hut',{x:-81,y:-76},22,2)],roads:[]}
 }
@@ -51,30 +54,31 @@ export const roadAccess=(s:State,b:Structure)=>s.roads.some(r=>nearRoute(b,r.poi
 
 export function reason(s:State,b:Structure,moving?:number):string {
   const def=buildings[b.kind]
-  if(!def || def.age>s.age || b.kind==='camp') return 'Noch nicht verfügbar.'
+  if(!def || def.age>s.age || (b.kind==='camp' && !(s.creative && moving!==undefined))) return 'Noch nicht verfügbar.'
   if(!inside(b)||!Number.isFinite(b.angle)) return 'Außerhalb der Karte.'
   if(!onLand(footprint(b))) return 'Die Grundfläche braucht festen Boden innerhalb der Karte.'
   if(b.kind==='fish' && !nearWater(b)) return 'Rücke näher ans Flussufer.'
   if(s.buildings.some(a=>a.id!==moving && overlaps(footprint(a),footprint(b)))) return 'Die Gebäude überlappen sich.'
   if(moving===undefined) {
     if(s.buildings.length>=600) return 'Die Karte hat ihr Baulimit erreicht.'
-    if(free(s)<def.jobs) return 'Zu wenig freie Hände. Pausiere eine Arbeitsstätte oder schaffe Wohnraum.'
-    if(s.wood<def.cost) return 'Es fehlen '+(def.cost-s.wood)+' Holz.'
+    if(!s.creative && free(s)<def.jobs) return 'Zu wenig freie Hände. Pausiere eine Arbeitsstätte oder schaffe Wohnraum.'
+    if(!s.creative && s.wood<def.cost) return 'Es fehlen '+(def.cost-s.wood)+' Holz.'
   }
   return ''
 }
 export function build(s:State,kind:Kind,p:Point,angle=0):string {
   const b=make(kind,p,angle,s.next),error=reason(s,b)
   if(error) return error
-  s.wood-=buildings[kind].cost
+  if(!s.creative) s.wood-=buildings[kind].cost
   s.buildings.push(b)
+  if(s.creative) s.people=beds(s)
   s.next++
   return ''
 }
 export function moveBuilding(s:State,id:number,p:Point,angle:number) {
   const b=s.buildings.find(o=>o.id===id)
   if(!b) return 'Bauwerk fehlt.'
-  const target={...b,x:p.x,y:p.y,angle:make(b.kind,p,angle).angle}
+  const target={...b,x:p.x+0,y:p.y+0,angle:make(b.kind,p,angle).angle}
   const error=reason(s,target,id)
   if(!error) Object.assign(b,target)
   return error
@@ -82,7 +86,7 @@ export function moveBuilding(s:State,id:number,p:Point,angle:number) {
 export function roadPlan(s:State,points:Point[]) {
   const length=points.reduce((d,p,i)=>i?d+distance(p,points[i-1]):0,0)
   const bridge=points.some(water)
-  const cost=Math.ceil(length/155)+(bridge?4:0)
+  const cost=s.creative?0:Math.ceil(length/155)+(bridge?4:0)
   const error=points.length<2 || length<18?'Der Weg ist zu kurz.':
     points.length>1500 || !points.every(inside)?'Außerhalb der Karte.':
     water(points[0])||water(points[points.length-1])?'Beide Enden müssen auf Land liegen.':
@@ -105,24 +109,26 @@ export function dismantle(s:State,id:number) {
   if(!b && !road) return 'Wähle ein Bauwerk oder einen Weg.'
   if(b?.kind==='camp') return 'Die Feuerstelle bleibt bestehen.'
   const rest={...s,buildings:s.buildings.filter(v=>v.id!==id)}
-  if(beds(rest)<s.people) return 'Dieser Schlafplatz wird noch gebraucht.'
+  if(!s.creative && beds(rest)<s.people) return 'Dieser Schlafplatz wird noch gebraucht.'
   if(capacity(rest)<s.food) return 'Hier lagert noch Nahrung.'
   s.buildings=rest.buildings
   s.roads=s.roads.filter(v=>v.id!==id)
-  s.wood+=Math.floor((b?buildings[b.kind].cost:road!.cost)/2)
+  if(s.creative) s.people=beds(s)
+  else s.wood+=Math.floor((b?buildings[b.kind].cost:road!.cost)/2)
   return ''
 }
 export function toggle(s:State,b:Structure) {
   if(!s.buildings.includes(b)||!buildings[b.kind].jobs) return 'Keine Arbeitsstätte.'
-  if(b.paused && free(s)<buildings[b.kind].jobs) return 'Zu wenig freie Hände.'
+  if(!s.creative && b.paused && free(s)<buildings[b.kind].jobs) return 'Zu wenig freie Hände.'
   b.paused=!b.paused
   return ''
 }
 export function upgrade(s:State,b:Structure) {
   if(!s.buildings.includes(b)||b.level===2||b.kind==='camp'||decoration(b.kind)) return 'Kein weiterer Ausbau möglich.'
-  if(s.skill<10 || s.wood<6) return 'Du brauchst 10 Erfahrung und 6 Holz.'
+  if(!s.creative && (s.skill<10 || s.wood<6)) return 'Du brauchst 10 Erfahrung und 6 Holz.'
   b.level=2
-  s.wood-=6
+  if(s.creative) s.people=beds(s)
+  else s.wood-=6
   return ''
 }
 export function yieldAt(s:State,b:Structure) {
@@ -177,6 +183,10 @@ export function advance(s:State) {
   return true
 }
 export function tick(s:State) {
+  if(s.creative) {
+    s.day++
+    return s.day%days===0?[seasons[season(s)]+' beginnt.']:[]
+  }
   const events:string[]=[],b=balance(s),before=season(s)
   const good=s.food+b.food>=0 && s.wood+b.wood>=0
   s.food=Math.min(capacity(s),Math.max(0,s.food+b.food))
@@ -203,6 +213,7 @@ export function tick(s:State) {
 export function loadSave(raw:string):State {
   const s:State=JSON.parse(raw)
   if(!s || s.version!==2 || ![0,1].includes(s.age) || !Array.isArray(s.buildings) ||
+    (s.creative!==undefined && typeof s.creative!=='boolean') || (s.creative && s.age!==1) ||
     !Array.isArray(s.roads)||s.buildings.length>600||s.roads.length>180||typeof s.settled!=='boolean'||
     ![s.next,s.day,s.people,s.food,s.wood,s.skill,s.safe,s.winters].every(n=>Number.isSafeInteger(n)&&n>=0))
     throw new Error('Unbekannter Spielstand')
@@ -223,7 +234,7 @@ export function loadSave(raw:string):State {
     const plan=roadPlan({...s,wood:999,roads:[]},r.points)
     if(plan.error||plan.cost!==r.cost) throw new Error('Ungültige Wegkosten')
   }
-  if(count(s,'camp')!==1||s.people<1||s.people>beds(s)||s.food>capacity(s)||free(s)<0)
+  if(count(s,'camp')!==1||s.people<1||s.people>beds(s)||s.food>capacity(s)||(!s.creative&&free(s)<0))
     throw new Error('Ungültige Siedlung')
   return s
 }

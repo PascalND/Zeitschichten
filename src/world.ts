@@ -1,4 +1,4 @@
-import { noise, river, bank, forest, rocks, inside, corners, contains, nearRoute, distance, water, halfWidth, local, interpolate } from './map.ts'
+import { noise, river, bank, forest, rocks, corners, contains, nearRoute, distance, water, halfWidth, local, interpolate } from './map.ts'
 import type { Point } from './map.ts'
 import { season, footprint, decoration } from './sim.ts'
 import type { State, Structure } from './sim.ts'
@@ -210,18 +210,19 @@ export function viewport(canvas:HTMLCanvasElement) {
       if(!s.buildings.some(b=>distance(b,{x,y})<60)) deer(c,x,y*depth,time+i,Math.cos(time*.12+i)>0?1:-1)
     }
     const places=s.buildings.filter(b=>!decoration(b.kind))
+    const home=places.find(b=>b.kind==='camp')!
     for(let i=0;i<Math.min(s.people,28);i++){
       const a=time*.3+i*2.39
-      let x=Math.cos(a)*(42+i*2),y=Math.sin(a)*(41+i*2)
+      let x=home.x+Math.cos(a)*(42+i*2),y=home.y+Math.sin(a)*(41+i*2)
       if(s.roads.length && i%2===1){
-        const road=s.roads[i%s.roads.length].points
+        const road=s.roads[Math.floor(i/2)%s.roads.length].points
         const part=(.5+.49999*Math.sin(a*.52))*(road.length-1)
         const q=interpolate(road[Math.floor(part)],road[Math.ceil(part)],part%1)
         x=q.x;y=q.y
       } else if(places.length>1) {
         const b=places[1+i%(places.length-1)]
-        x+=b.x*(.5+.5*Math.sin(a))
-        y+=b.y*(.5+.5*Math.sin(a))
+        x+=(b.x-home.x)*(.5+.5*Math.sin(a))
+        y+=(b.y-home.y)*(.5+.5*Math.sin(a))
         if(water({x,y})||places.some(p=>contains(footprint(p),{x,y},-4))) continue
       }
       person(c,x,y*depth,time*6+i,i)

@@ -98,7 +98,7 @@ export function model(c:Pen,b:Structure,age:number,season:number) {
   } else if(k==='store') {
     oval(c,'#663922',0,-2,30,17)
     oval(c,'#b17f3b',0,-5,29,15)
-    for(let i=-4;i<=4;i++) beam('#fad486',4,[i*5,-15,-1+7],[i*5,15,6])
+    for(let i=-4;i<=4;i++) beam('#fad486',4,[i*5,-15,6],[i*5,15,6])
     beam('#7c4922',3,[-24,0,8],[24,0,8])
   } else if(k==='craft'){
     stone(c,...p(-9,0),17)

@@ -8,6 +8,7 @@ Fortschritt soll durch Nutzung, Versorgung und Austausch entstehen. Die Spielend
 
 ## Derzeit spielbar
 
+- **Kreativmodus** mit einem eigenen Spielstand, frei versetzbarer Feuerstelle und einer editierbaren Beispielsiedlung. Die Kampagne behält ihre Ressourcenregeln.
 - **Lager** mit Sammeln, Fischfang, Holz, Werkzeugen, Wohnraum, Kräutern und Vorräten. Wald und Fluss verbessern das Sammeln. Fels erhöht den Wissensgewinn.
 - **Dorf** mit Acker, Obstgarten und Töpferofen. Im Winter ruhen die Felder. Ein Ofen liefert Erfahrung beim Brennen und schafft Platz für Vorräte.
 - **Freies Bauen** auf beiden Ufern. Objekte lassen sich versetzen und drehen. Die Platzierung entfernt unmittelbar störende Vegetation aus der Ansicht. Ein Weg in Reichweite erhöht die Produktion um eine Einheit, auch wenn mehrere Wege nebeneinander liegen.
